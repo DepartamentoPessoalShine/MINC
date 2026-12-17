@@ -3,7 +3,11 @@ const crypto = require('crypto');
 
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const KEY = 'ponto:state';
+// Prefixo opcional (variável SYNC_PREFIX): permite que vários sistemas usem o MESMO banco sem misturar os dados.
+// Sem a variável, continua usando 'ponto:state' (igual ao projeto atual).
+const PREFIX = process.env.SYNC_PREFIX || 'ponto';
+const KEY = PREFIX + ':state';
+const PREV = PREFIX + ':prev';
 
 const redis = async (cmds) => {
   const r = await fetch(URL_ + '/pipeline', {
@@ -37,7 +41,7 @@ module.exports = async (req, res) => {
       if (baseRev !== cur.rev) return res.status(409).json(cur);
       const next = { rev: cur.rev + 1, data };
       const cmds = [['SET', KEY, JSON.stringify(next)]];
-      if (result) cmds.unshift(['SET', 'ponto:prev', result]); // guarda a versão anterior
+      if (result) cmds.unshift(['SET', PREV, result]); // guarda a versão anterior
       await redis(cmds);
       return res.status(200).json({ rev: next.rev });
     }
